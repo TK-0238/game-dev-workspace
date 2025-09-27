@@ -1,0 +1,17 @@
+{
+  "id": "case01",
+  "title": "消えた時計の謎",
+  "sections": [
+    {
+      "id": "day1_investigation",
+      "type": "investigation",
+      "locations": ["弁護士事務所", "マンション前", "管理人室"]
+    },
+    {
+      "id": "day1_court",
+      "type": "court",
+      "testimonies": ["t01_witnessA_intro"]
+    }
+  ],
+  "initialEvidence": ["e_watch", "e_photo"]
+}

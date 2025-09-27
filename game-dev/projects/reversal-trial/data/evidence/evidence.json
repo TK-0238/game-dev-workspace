@@ -1,0 +1,23 @@
+[
+  {
+    "id": "e_watch",
+    "name": "壊れた腕時計",
+    "desc": "針が21:15で止まっている。文字盤に傷がある。",
+    "image": "assets/images/e_watch.png",
+    "tags": ["時間", "被害者"]
+  },
+  {
+    "id": "e_photo",
+    "name": "通報時の写真",
+    "desc": "通報直後の現場を撮影した写真。被害者の腕には時計がない。",
+    "image": "assets/images/e_photo.png",
+    "tags": ["写真", "被害者"]
+  },
+  {
+    "id": "e_call_log",
+    "name": "通報記録",
+    "desc": "21:05に通報が入っている。",
+    "image": "assets/images/e_call_log.png",
+    "tags": ["時間", "通報"]
+  }
+]

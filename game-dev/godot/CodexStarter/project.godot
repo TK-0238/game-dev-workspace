@@ -1,0 +1,12 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly.
+; Format version: 3
+
+[application]
+config/name="Codex Starter"
+config/version="0.1.0"
+run/main_scene="res://scenes/Main.tscn"
+
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/rendering_mode="mobile"

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "witnessA",
+    "name": "柏木 玲",
+    "portrait": "assets/images/ch_witnessA.png",
+    "profile": "近隣の住民。夜間でも散歩を欠かさない几帳面な人物。",
+    "attitude": "neutral"
+  },
+  {
+    "id": "defense_lead",
+    "name": "霧島 凛",
+    "portrait": "assets/images/ch_defense_lead.png",
+    "profile": "主人公の弁護士。冷静だが情に厚い。",
+    "attitude": "friendly"
+  }
+]

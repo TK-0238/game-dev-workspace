@@ -1,0 +1,28 @@
+{
+  "id": "t01_witnessA_intro",
+  "witnessId": "witnessA",
+  "lines": [
+    { "id": "l1", "text": "私は夜の9時頃に現場を見たんです。" },
+    { "id": "l2", "text": "被害者はまだ時計を見ていました。" },
+    { "id": "l3", "text": "それで私はすぐに通報しました。" }
+  ],
+  "press": {
+    "l1": { "text": "時計を見た時間を詳しく。", "givesHint": "時間にずれはない？" },
+    "l2": { "text": "どんな時計でした？", "givesHint": "壊れていたはずだ。" },
+    "l3": { "text": "通報までに何分かかりましたか？", "unlocksEvidenceId": "e_call_log" }
+  },
+  "contradictions": [
+    {
+      "lineId": "l2",
+      "evidenceId": "e_watch",
+      "hint": "時計は動いていなかった。",
+      "onSuccess": {
+        "addLine": {
+          "after": "l2",
+          "text": "……でも針は止まっていたはずです。"
+        }
+      },
+      "onFailPenalty": 1
+    }
+  ]
+}
