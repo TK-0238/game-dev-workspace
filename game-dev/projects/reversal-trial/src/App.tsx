@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMachine } from '@xstate/react'
 import type { CaseDefinition, CaseSection, EvidenceDefinition, TestimonyDefinition } from '@core'
 import { loadGameDatabase, useGamePersistence, usePlayerPreferences } from '@game'
@@ -102,6 +102,16 @@ export const App = () => {
 
   const isCourtPhase = state.matches('courtTestimony') || state.matches('courtCross') || state.matches('presentEvidence')
   const phase: 'testimony' | 'cross' = state.matches('courtCross') || state.matches('presentEvidence') ? 'cross' : 'testimony'
+  const autoStartRef = useRef(false)
+
+  useEffect(() => {
+    if (autoStartRef.current) return
+    if (!defaultCaseId) return
+    if (!state.matches('idle')) return
+    if (context.caseId) return
+    send({ type: 'START_CASE', caseId: defaultCaseId })
+    autoStartRef.current = true
+  }, [context.caseId, defaultCaseId, send, state])
 
   if (loading) {
     return <LoadingScreen />
@@ -117,7 +127,7 @@ export const App = () => {
     )
   }
 
-  if (state.matches('idle') && !context.caseId) {
+  if (state.matches('idle') && !context.caseId && !autoStartRef.current) {
     return defaultCaseId ? (
       <TitleScreen
         onStart={() => send({ type: 'START_CASE', caseId: defaultCaseId })}
