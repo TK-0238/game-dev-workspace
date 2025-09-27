@@ -33,12 +33,14 @@ reversal-trial/
 - **データモデル検証**: `src/core` の zod スキーマで JSON (data/) を検証。
 - **ステートマシン**: `src/game/services/gameStateMachine.ts` が調査→法廷→判定→ゲームオーバーを管理し、矛盾判定とペナルティ処理を制御。
 - **UI コンポーネント**: `src/ui` にタイプライタ表示、証拠提示モーダル、ログパネル、ペナルティゲージなどを実装。
-- **セーブ機構**: `src/game/services/saveManager.ts` が `localStorage` に暗号化 JSON を保存。
-- **ローカライズ**: `data/i18n/*.json` を読み込み、多言語対応の基盤を整備。
+- **セーブ機構**: `src/game/services/saveManager.ts` が `localStorage` に暗号化 JSON を保存し、`useGamePersistence` で自動／手動セーブ・ロードを制御。
+- **ローカライズ**: `data/i18n/*.json` を読み込み、多言語対応の基盤を整備。タイトル画面とオプションから言語切替が可能。
+- **オプションメニュー**: `OptionsDialog` が文字スピード・文字サイズ・自動進行・残機（ペナルティ）を調整し、セーブ管理を一箇所に集約。
 
 ## テスト
 - `tests/contradiction.test.ts` — 矛盾判定ロジックの成功・失敗パスをカバー。
 - `tests/saveManager.test.ts` — セーブ生成・復元と破損時のハンドリングを検証。
+- `tests/gameStateMachine.test.ts` — ステートスナップショットの生成を検証し、自動セーブ整合性を担保。
 - 新機能の追加時は `npm run test` を実行し、リグレッションを防止してください。
 
 ## アセット生成ガイド

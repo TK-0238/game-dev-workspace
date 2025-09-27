@@ -112,6 +112,7 @@ export interface SaveSnapshot {
   penalty: number
   flags: GameFlags
   discoveredEvidence: string[]
+  language?: string
 }
 
 export interface SaveFile {
@@ -126,4 +127,3 @@ export interface GameSettings {
   autoAdvance: boolean
   textSpeed: 'normal' | 'fast'
 }
-

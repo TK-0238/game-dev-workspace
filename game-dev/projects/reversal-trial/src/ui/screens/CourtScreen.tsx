@@ -6,9 +6,11 @@ import type {
   EvidenceDefinition,
   TestimonyDefinition,
 } from '@core'
+import type { PlayerPreferences } from '@game'
 import { DialogueBox } from '../components/DialogueBox'
 import { EvidenceSelector } from '../components/EvidenceSelector'
 import { LogPanel } from '../components/LogPanel'
+import { OptionsDialog } from '../components/OptionsDialog'
 import { PenaltyMeter } from '../components/PenaltyMeter'
 
 type CourtPhase = 'testimony' | 'cross'
@@ -30,6 +32,19 @@ interface CourtScreenProps {
   evidence: EvidenceDefinition[]
   lastEvaluation?: ContradictionEvaluation
   lastPress?: LastPress
+  t: (key: string, fallback: string) => string
+  currentLanguage?: string
+  languages: string[]
+  onChangeLanguage?: (language: string) => void
+  onManualSave: () => boolean
+  onManualLoad?: () => boolean
+  onClearSave?: () => void
+  persistenceMessage?: string
+  persistenceAction: 'manualSave' | 'load' | 'clear' | null
+  preferences: PlayerPreferences
+  onPreferencesChange: (updates: Partial<PlayerPreferences>) => void
+  hasSave: boolean
+  onSetMaxPenalty: (value: number) => void
   onNextLine: () => void
   onPrevLine: () => void
   onPressLine: () => void
@@ -50,6 +65,19 @@ export const CourtScreen = ({
   evidence,
   lastEvaluation,
   lastPress,
+  t,
+  currentLanguage,
+  languages,
+  onChangeLanguage,
+  onManualSave,
+  onManualLoad,
+  onClearSave,
+  persistenceAction,
+  preferences,
+  onPreferencesChange,
+  hasSave,
+  onSetMaxPenalty,
+  persistenceMessage,
   onNextLine,
   onPrevLine,
   onPressLine,
@@ -63,6 +91,7 @@ export const CourtScreen = ({
   const [showLog, setShowLog] = useState(false)
   const [logEntries, setLogEntries] = useState<string[]>([])
   const [showOptions, setShowOptions] = useState(false)
+  const [lineCompleted, setLineCompleted] = useState(false)
 
   const currentLine = runtime ? runtime.lines[runtime.currentLineIndex] : undefined
   const canNavigate = Boolean(runtime && runtime.lines.length > 1)
@@ -72,14 +101,21 @@ export const CourtScreen = ({
     setLogEntries([])
   }, [testimony?.id])
 
+  const currentLineId = currentLine?.id
+  const currentLineText = currentLine?.text
+
   useEffect(() => {
-    if (!currentLine) return
+    setLineCompleted(false)
+  }, [currentLineId])
+
+  useEffect(() => {
+    if (!currentLineId || !currentLineText) return
     setLogEntries((entries) => {
       const last = entries[entries.length - 1]
-      if (last === currentLine.text) return entries
-      return [...entries, currentLine.text]
+      if (last === currentLineText) return entries
+      return [...entries, currentLineText]
     })
-  }, [currentLine?.id, currentLine?.text])
+  }, [currentLineId, currentLineText])
 
   useEffect(() => {
     if (!showEvidence) {
@@ -101,34 +137,61 @@ export const CourtScreen = ({
 
   const hintText = useMemo(() => {
     if (lastEvaluation?.status === 'failure') {
-      return lastEvaluation.hint ?? '証言の矛盾をもう一度確認しよう。'
+      return lastEvaluation.hint ?? t('ui.hint.retry', '証言の矛盾をもう一度確認しよう。')
     }
     return lastPress?.givesHint
-  }, [lastEvaluation, lastPress])
+  }, [lastEvaluation, lastPress, t])
 
   const feedback = useMemo(() => {
     if (!lastEvaluation) return undefined
     if (lastEvaluation.status === 'success') {
       return {
         tone: 'success' as const,
-        message: '矛盾を突いた！証言が揺らいでいる。',
+        message: t('ui.feedback.success', '矛盾を突いた！証言が揺らいでいる。'),
       }
     }
     return {
       tone: 'failure' as const,
-      message: 'この証拠では食い違いを示せない。手がかりを見直そう。',
+      message: t('ui.feedback.failure', 'この証拠では食い違いを示せない。手がかりを見直そう。'),
     }
-  }, [lastEvaluation])
+  }, [lastEvaluation, t])
+
+  const textSpeed = preferences.textSpeed === 'fast' ? 10 : 18
+  const dialogueClassName = preferences.textScale === 'large' ? 'dialogue-text large' : 'dialogue-text'
+
+  useEffect(() => {
+    if (!preferences.autoAdvance || isCrossExam || !lineCompleted || !runtime) return
+    if (showEvidence || showLog || showOptions || lastEvaluation) return
+    if (runtime.currentLineIndex >= runtime.lines.length - 1) return
+    const delay = preferences.textSpeed === 'fast' ? 900 : 1500
+    const timer = window.setTimeout(() => {
+      onNextLine()
+    }, delay)
+    return () => window.clearTimeout(timer)
+  }, [
+    preferences.autoAdvance,
+    preferences.textSpeed,
+    isCrossExam,
+    lineCompleted,
+    runtime,
+    showEvidence,
+    showLog,
+    showOptions,
+    lastEvaluation,
+    onNextLine,
+  ])
 
   return (
     <div className="screen-container">
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h1 style={{ margin: 0, fontSize: '1.4rem', letterSpacing: '0.08em' }}>
-            {testimony ? '証言記録' : '法廷'}
+            {testimony ? t('ui.testimony-record', '証言記録') : t('ui.court', '法廷')}
           </h1>
           <p style={{ margin: 0, fontSize: '0.85rem', color: 'rgba(202, 214, 255, 0.75)' }}>
-            {phase === 'testimony' ? '証言を確認中' : '反対尋問'}
+            {phase === 'testimony'
+              ? t('ui.phase.testimony', '証言を確認中')
+              : t('ui.phase.cross', '反対尋問')}
           </p>
         </div>
         <PenaltyMeter current={penalty} max={maxPenalty} />
@@ -137,8 +200,10 @@ export const CourtScreen = ({
       <div className="hero-stage">
         <div className="hero-portrait">
           <div>
-            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>{witness?.name ?? '証人'}</h2>
-            <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem' }}>{witness?.profile ?? '証人情報は登録されていません。'}</p>
+            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>{witness?.name ?? t('ui.witness', '証人')}</h2>
+            <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem' }}>
+              {witness?.profile ?? t('ui.no-witness-info', '証人情報は登録されていません。')}
+            </p>
           </div>
         </div>
         <div className="hero-backdrop" />
@@ -146,18 +211,21 @@ export const CourtScreen = ({
 
       <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
         <button type="button" className="secondary-button" onClick={onPrevLine} disabled={!canNavigate}>
-          ← 前へ
+          ← {t('ui.prev', '前へ')}
         </button>
         <div style={{ flex: 1 }}>
           <DialogueBox
             speaker={witness?.name}
-            text={currentLine?.text ?? '証言が読み込まれていません。'}
+            text={currentLine?.text ?? t('ui.no-testimony', '証言が読み込まれていません。')}
             hint={hintText}
             instant={!isCrossExam}
+            speed={textSpeed}
+            textClassName={dialogueClassName}
+            onComplete={() => setLineCompleted(true)}
           />
         </div>
         <button type="button" className="secondary-button" onClick={onNextLine} disabled={!canNavigate}>
-          次へ →
+          {t('ui.next', '次へ')} →
         </button>
       </div>
 
@@ -167,14 +235,20 @@ export const CourtScreen = ({
         </div>
       )}
 
+      {persistenceMessage && (
+        <div className="feedback-panel failure" style={{ marginTop: '0.75rem' }}>
+          {persistenceMessage}
+        </div>
+      )}
+
       <div className="command-bar">
         {isCrossExam ? (
           <button type="button" className="command-button" onClick={onPressLine} disabled={!runtime}>
-            追及する
+            {t('ui.press', '追及する')}
           </button>
         ) : (
           <button type="button" className="command-button" onClick={onBeginCross}>
-            反証に移る
+            {t('ui.begin-cross', '反証に移る')}
           </button>
         )}
         <button
@@ -183,13 +257,13 @@ export const CourtScreen = ({
           onClick={() => setShowEvidence((value) => !value)}
           disabled={!isCrossExam}
         >
-          証拠を提示
+          {t('ui.present', '証拠を提示')}
         </button>
         <button type="button" className="command-button" onClick={() => setShowLog((value) => !value)}>
-          記録
+          {t('ui.record', '記録')}
         </button>
         <button type="button" className="command-button" onClick={() => setShowOptions(true)}>
-          設定
+          {t('ui.option', '設定')}
         </button>
       </div>
 
@@ -200,7 +274,7 @@ export const CourtScreen = ({
           onClick={onCompleteTestimony}
           disabled={!isCrossExam}
         >
-          証言終了
+          {t('ui.complete-testimony', '証言終了')}
         </button>
       </div>
 
@@ -222,20 +296,24 @@ export const CourtScreen = ({
 
       {showLog && <LogPanel entries={logEntries} onClose={() => setShowLog(false)} />}
 
-      {showOptions && (
-        <div className="overlay-fullscreen" role="dialog" aria-modal="true">
-          <div className="card-panel">
-            <h2 style={{ margin: 0, letterSpacing: '0.08em' }}>設定</h2>
-            <p style={{ margin: 0, fontSize: '0.95rem', color: 'rgba(215, 226, 255, 0.8)' }}>
-              文字速度やオート進行のカスタマイズは次のバージョンで提供予定です。
-            </p>
-            <button type="button" className="primary-button" onClick={() => setShowOptions(false)}>
-              閉じる
-            </button>
-          </div>
-        </div>
-      )}
+      <OptionsDialog
+        isOpen={showOptions}
+        onClose={() => setShowOptions(false)}
+        t={t}
+        preferences={preferences}
+        onPreferencesChange={onPreferencesChange}
+        languages={languages}
+        currentLanguage={currentLanguage}
+        onChangeLanguage={onChangeLanguage}
+        onManualSave={onManualSave}
+        onManualLoad={onManualLoad}
+        onClearSave={onClearSave}
+        hasSave={hasSave}
+        persistenceAction={persistenceAction}
+        persistenceMessage={persistenceMessage}
+        maxPenalty={maxPenalty}
+        onSetMaxPenalty={onSetMaxPenalty}
+      />
     </div>
   )
 }
-

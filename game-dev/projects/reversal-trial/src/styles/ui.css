@@ -81,6 +81,16 @@
   margin-bottom: 0.5rem;
 }
 
+.dialogue-text {
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+
+.dialogue-text.large {
+  font-size: 1.1rem;
+  line-height: 1.9;
+}
+
 .hint-banner {
   padding: 0.5rem 0.75rem;
   border-radius: 0.5rem;
@@ -319,4 +329,3 @@
     grid-template-columns: 1fr;
   }
 }
-

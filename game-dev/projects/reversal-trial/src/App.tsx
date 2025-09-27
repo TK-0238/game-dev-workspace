@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useMachine } from '@xstate/react'
 import type { CaseDefinition, CaseSection, EvidenceDefinition, TestimonyDefinition } from '@core'
-import { loadGameDatabase } from '@game'
+import { loadGameDatabase, useGamePersistence, usePlayerPreferences } from '@game'
 import { gameStateMachine } from '@game/services/gameStateMachine'
 import { CourtScreen } from '@ui/screens/CourtScreen'
 import { GameOverScreen } from '@ui/screens/GameOverScreen'
@@ -52,6 +52,17 @@ const selectTestimony = (
 export const App = () => {
   const { state, send, loading, error } = useGameData()
   const { context } = state
+  const {
+    latestSave,
+    hasSave,
+    error: persistenceError,
+    saveManually,
+    loadLatestSave,
+    clearSavedGame,
+    lastAction: persistenceAction,
+  } =
+    useGamePersistence(state, send)
+  const { preferences, updatePreferences } = usePlayerPreferences()
 
   const caseDef = selectCase(context.caseId, context.db?.cases)
   const section = selectSection(caseDef, context.sectionIndex)
@@ -67,6 +78,27 @@ export const App = () => {
     const keys = Object.keys(context.db.cases)
     return keys[0]
   }, [context.db])
+
+  const translate = useCallback(
+    (key: string, fallback: string) => context.localization?.[key] ?? fallback,
+    [context.localization],
+  )
+
+  const availableLanguages = useMemo(() => Object.keys(context.db?.localization ?? {}), [context.db])
+
+  const savedProgress = useMemo(() => {
+    if (!context.db || !latestSave) return null
+    const { snapshot, timestamp } = latestSave
+    const savedCase = context.db.cases[snapshot.caseId]
+    if (!savedCase) return null
+    const section = savedCase.sections[snapshot.sectionIndex]
+    return {
+      caseTitle: savedCase.title,
+      sectionLabel: section?.id ?? `section-${snapshot.sectionIndex + 1}`,
+      timestamp,
+      snapshot,
+    }
+  }, [context.db, latestSave])
 
   const isCourtPhase = state.matches('courtTestimony') || state.matches('courtCross') || state.matches('presentEvidence')
   const phase: 'testimony' | 'cross' = state.matches('courtCross') || state.matches('presentEvidence') ? 'cross' : 'testimony'
@@ -86,7 +118,19 @@ export const App = () => {
   }
 
   if (state.matches('idle') && !context.caseId) {
-    return defaultCaseId ? <TitleScreen onStart={() => send({ type: 'START_CASE', caseId: defaultCaseId })} /> : null
+    return defaultCaseId ? (
+      <TitleScreen
+        onStart={() => send({ type: 'START_CASE', caseId: defaultCaseId })}
+        onContinue={hasSave ? () => loadLatestSave() : undefined}
+        savedProgress={savedProgress}
+        onClearSave={hasSave ? clearSavedGame : undefined}
+        t={translate}
+        languages={availableLanguages}
+        currentLanguage={context.language}
+        onChangeLanguage={(lang) => send({ type: 'SET_LANGUAGE', language: lang })}
+        errorMessage={persistenceError ?? undefined}
+      />
+    ) : null
   }
 
   if (state.matches('investigation')) {
@@ -96,6 +140,7 @@ export const App = () => {
         section={section}
         evidence={evidenceList}
         discoveredEvidence={context.discoveredEvidence}
+        t={translate}
         onAdvance={() => send({ type: 'ADVANCE_SECTION' })}
       />
     )
@@ -115,6 +160,19 @@ export const App = () => {
           evidence={evidenceList}
           lastEvaluation={context.lastEvaluation}
           lastPress={context.lastPress}
+          t={translate}
+          currentLanguage={context.language}
+          languages={availableLanguages}
+          onChangeLanguage={(lang) => send({ type: 'SET_LANGUAGE', language: lang })}
+          onManualSave={saveManually}
+          onManualLoad={hasSave ? loadLatestSave : undefined}
+          onClearSave={clearSavedGame}
+          hasSave={hasSave}
+          preferences={preferences}
+          onPreferencesChange={updatePreferences}
+          persistenceAction={persistenceAction}
+          onSetMaxPenalty={(value) => send({ type: 'SET_MAX_PENALTY', value })}
+          persistenceMessage={persistenceError ?? undefined}
           onNextLine={() => send({ type: 'NEXT_LINE' })}
           onPrevLine={() => send({ type: 'PREV_LINE' })}
           onPressLine={() => send({ type: 'PRESS_LINE' })}
@@ -125,11 +183,10 @@ export const App = () => {
         />
       )}
 
-      {state.matches('verdict') && <VerdictScreen onReturn={() => send({ type: 'ADVANCE_SECTION' })} />}
-      {state.matches('gameOver') && <GameOverScreen onRetry={() => send({ type: 'RETRY_SECTION' })} />}
+      {state.matches('verdict') && <VerdictScreen onReturn={() => send({ type: 'ADVANCE_SECTION' })} t={translate} />}
+      {state.matches('gameOver') && <GameOverScreen onRetry={() => send({ type: 'RETRY_SECTION' })} t={translate} />}
     </>
   )
 }
 
 export default App
-

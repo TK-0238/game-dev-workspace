@@ -35,6 +35,7 @@ export interface GameContext {
   pendingEvidenceId?: string
   pendingLineId?: string
   localization?: LocalizationBundle
+  language?: string
 }
 
 export type GameEvent =
@@ -68,6 +69,7 @@ export const initialGameContext: GameContext = {
   pendingEvidenceId: undefined,
   pendingLineId: undefined,
   localization: undefined,
+  language: undefined,
 }
 
 const ctxAssign = (updater: (context: GameContext, event: GameEvent) => Partial<GameContext>) =>
@@ -138,6 +140,18 @@ const resetCourtState = (): Partial<GameContext> => ({
   pendingLineId: undefined,
 })
 
+export const createSnapshotFromContext = (context: GameContext): SaveSnapshot | null => {
+  if (!context.caseId) return null
+  return {
+    caseId: context.caseId,
+    sectionIndex: context.sectionIndex,
+    penalty: Math.max(0, Math.min(context.penalty, context.maxPenalty)),
+    flags: { ...context.flags },
+    discoveredEvidence: [...context.discoveredEvidence],
+    language: context.language,
+  }
+}
+
 const machineSetup = setup<GameContext, GameEvent>({
   types: {
     context: {} as GameContext,
@@ -149,10 +163,12 @@ const machineSetup = setup<GameContext, GameEvent>({
         return {}
       }
       const localizationEntries = Object.entries(event.db.localization ?? {})
-      const defaultLocale = event.db.localization['ja'] ?? localizationEntries[0]?.[1]
+      const defaultLocaleKey = event.db.localization?.ja ? 'ja' : localizationEntries[0]?.[0]
+      const defaultLocale = defaultLocaleKey ? event.db.localization?.[defaultLocaleKey] : undefined
       return {
         db: event.db,
         localization: defaultLocale,
+        language: defaultLocaleKey,
       }
     }),
     handlePress: ctxAssign((context) => {
@@ -222,6 +238,24 @@ const machineSetup = setup<GameContext, GameEvent>({
       nextContext = applyEvidenceUpdates(nextContext, result.updatedEvidence)
       return nextContext
     }),
+    restoreFromSnapshot: ctxAssign((context, event) => {
+      if (event.type !== 'RESTORE_SAVE') return {}
+      const snapshot = event.snapshot
+      const base: Partial<GameContext> = {
+        ...resetCourtState(),
+        caseId: snapshot.caseId,
+        sectionIndex: snapshot.sectionIndex,
+        penalty: Math.min(snapshot.penalty, context.maxPenalty),
+        flags: { ...snapshot.flags },
+        discoveredEvidence: [...snapshot.discoveredEvidence],
+        testimonyIndex: 0,
+      }
+      if (snapshot.language && context.db?.localization[snapshot.language]) {
+        base.language = snapshot.language
+        base.localization = context.db.localization[snapshot.language]
+      }
+      return base
+    }),
   },
   guards: {
     caseExists: (context, event) => {
@@ -262,10 +296,25 @@ export const gameStateMachine = machineSetup.createMachine({
     ACKNOWLEDGE_RESULT: {
       actions: assign({ lastEvaluation: () => undefined }),
     },
+    RESTORE_SAVE: {
+      target: '.initializingSection',
+      guard: 'caseExistsFromSave',
+      actions: 'restoreFromSnapshot',
+    },
     SET_LANGUAGE: {
-      actions: ctxAssign((context, event) => ({
-        localization: context.db?.localization[event.language] ?? context.localization,
-      })),
+      actions: ctxAssign((context, event) => {
+        if (!context.db || event.type !== 'SET_LANGUAGE') {
+          return {}
+        }
+        const bundle = context.db.localization[event.language]
+        if (!bundle) {
+          return {}
+        }
+        return {
+          localization: bundle,
+          language: event.language,
+        }
+      }),
     },
     SET_MAX_PENALTY: {
       actions: ctxAssign((context, event) => ({
@@ -297,22 +346,7 @@ export const gameStateMachine = machineSetup.createMachine({
               sectionIndex: 0,
               penalty: context.maxPenalty,
               flags: {},
-              discoveredEvidence: caseDef ? [...caseDef.initialEvidence] : [],
-              testimonyIndex: 0,
-            }
-          }),
-        },
-        RESTORE_SAVE: {
-          target: 'initializingSection',
-          guard: 'caseExistsFromSave',
-          actions: ctxAssign((context, event) => {
-            if (event.type !== 'RESTORE_SAVE') return {}
-            return {
-              caseId: event.snapshot.caseId,
-              sectionIndex: event.snapshot.sectionIndex,
-              penalty: Math.min(event.snapshot.penalty, context.maxPenalty),
-              flags: { ...event.snapshot.flags },
-              discoveredEvidence: [...event.snapshot.discoveredEvidence],
+              discoveredEvidence: caseDef ? [...(caseDef.initialEvidence ?? [])] : [],
               testimonyIndex: 0,
             }
           }),
@@ -440,4 +474,3 @@ export const gameStateMachine = machineSetup.createMachine({
     },
   },
 })
-
