@@ -245,7 +245,7 @@ const machineSetup = setup<GameContext, GameEvent>({
         ...resetCourtState(),
         caseId: snapshot.caseId,
         sectionIndex: snapshot.sectionIndex,
-        penalty: Math.min(snapshot.penalty, context.maxPenalty),
+        penalty: Math.max(0, Math.min(snapshot.penalty, context.maxPenalty)),
         flags: { ...snapshot.flags },
         discoveredEvidence: [...snapshot.discoveredEvidence],
         testimonyIndex: 0,
