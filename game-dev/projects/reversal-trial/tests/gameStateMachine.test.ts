@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { createSnapshotFromContext, initialGameContext } from '@game'
+import { createActor } from 'xstate'
+import type { GameDatabase } from '@core'
+import { createSnapshotFromContext, gameStateMachine, initialGameContext } from '@game'
 
 describe('createSnapshotFromContext', () => {
   it('serialises the current context into a snapshot when a case is active', () => {
@@ -43,5 +45,45 @@ describe('createSnapshotFromContext', () => {
 
     const snapshot = createSnapshotFromContext(context)
     expect(snapshot?.penalty).toBe(5)
+  })
+
+  it('clamps restored penalty to zero when snapshot penalty is negative', () => {
+    const db: GameDatabase = {
+      cases: {
+        case01: {
+          id: 'case01',
+          title: 'Test Case',
+          sections: [
+            {
+              id: 'sec1',
+              type: 'investigation',
+            },
+          ],
+          initialEvidence: [],
+        },
+      },
+      evidence: {},
+      testimonies: {},
+      characters: {},
+      localization: {},
+    }
+
+    const actor = createActor(gameStateMachine)
+    actor.start()
+    actor.send({ type: 'DB_LOADED', db })
+
+    actor.send({
+      type: 'RESTORE_SAVE',
+      snapshot: {
+        caseId: 'case01',
+        sectionIndex: 0,
+        penalty: -3,
+        flags: {},
+        discoveredEvidence: [],
+      },
+    })
+
+    expect(actor.getSnapshot().context.penalty).toBe(0)
+    actor.stop()
   })
 })
