@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#07130e" />
+  <title>NEON STRIKER — Soccer Game</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ARCADE FOOTBALL</p>
+        <h1>NEON STRIKER</h1>
+      </div>
+      <button id="soundButton" class="icon-button" type="button" aria-pressed="true">SOUND ON</button>
+    </header>
+
+    <section class="scoreboard" aria-label="試合情報">
+      <div class="team team-player">
+        <span class="dot"></span>
+        <span>YOU</span>
+      </div>
+      <div class="score-center">
+        <div class="scoreline"><span id="playerScore">0</span><b>:</b><span id="cpuScore">0</span></div>
+        <div id="clock" class="clock">01:30</div>
+      </div>
+      <div class="team team-cpu">
+        <span>CPU</span>
+        <span class="dot"></span>
+      </div>
+    </section>
+
+    <section class="game-card">
+      <div class="canvas-wrap">
+        <canvas id="gameCanvas" width="1280" height="720" aria-label="サッカーゲーム画面"></canvas>
+        <div id="banner" class="banner is-visible" aria-live="polite">
+          <div class="banner-kicker">READY</div>
+          <div id="bannerTitle" class="banner-title">KICK OFF</div>
+          <div id="bannerHint" class="banner-hint">WASD / 矢印キーで移動</div>
+        </div>
+      </div>
+
+      <div class="hud-row">
+        <div class="stamina-block">
+          <div class="hud-label"><span>STAMINA</span><span id="staminaText">100%</span></div>
+          <div class="meter"><div id="staminaFill" class="meter-fill"></div></div>
+        </div>
+        <div id="statusText" class="status-pill">KICK OFF</div>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="操作方法">
+      <div class="control"><kbd>WASD</kbd><span>移動</span></div>
+      <div class="control"><kbd>SHIFT</kbd><span>ダッシュ</span></div>
+      <div class="control"><kbd>J</kbd><span>パス</span></div>
+      <div class="control"><kbd>K</kbd><span>シュート</span></div>
+      <div class="control"><kbd>SPACE</kbd><span>タックル</span></div>
+      <div class="control"><kbd>P / ESC</kbd><span>ポーズ</span></div>
+      <div class="control"><kbd>R</kbd><span>リスタート</span></div>
+    </section>
+
+    <footer>
+      <span>90 SEC MATCH</span>
+      <span>PLAYER VS CPU</span>
+      <span>NO EXTERNAL ASSETS</span>
+    </footer>
+  </main>
+
+  <script src="./game.js" defer></script>
+</body>
+</html>
