@@ -1,0 +1,32 @@
+name: Soccer Game Check
+
+on:
+  pull_request:
+    paths:
+      - "game-dev/projects/soccer-game/**"
+      - ".github/workflows/soccer-game-check.yml"
+  push:
+    branches:
+      - master
+    paths:
+      - "game-dev/projects/soccer-game/**"
+      - ".github/workflows/soccer-game-check.yml"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: JavaScript syntax check
+        run: node --check game-dev/projects/soccer-game/game.js
+
+      - name: Static smoke checks
+        run: node game-dev/projects/soccer-game/tests/smoke.mjs
