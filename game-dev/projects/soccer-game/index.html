@@ -4,14 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#07130e" />
-  <title>NEON STRIKER — Soccer Game</title>
+  <title>NEON STRIKER — Tactical Football</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <main class="app-shell">
     <header class="topbar">
       <div>
-        <p class="eyebrow">ARCADE FOOTBALL</p>
+        <p class="eyebrow">TACTICAL FOOTBALL LAB</p>
         <h1>NEON STRIKER</h1>
       </div>
       <button id="soundButton" class="icon-button" type="button" aria-pressed="true">SOUND ON</button>
@@ -24,7 +24,7 @@
       </div>
       <div class="score-center">
         <div class="scoreline"><span id="playerScore">0</span><b>:</b><span id="cpuScore">0</span></div>
-        <div id="clock" class="clock">01:30</div>
+        <div id="clock" class="clock">02:00</div>
       </div>
       <div class="team team-cpu">
         <span>CPU</span>
@@ -34,17 +34,17 @@
 
     <section class="game-card">
       <div class="canvas-wrap">
-        <canvas id="gameCanvas" width="1280" height="720" aria-label="サッカーゲーム画面"></canvas>
+        <canvas id="gameCanvas" width="1280" height="720" aria-label="5対5タクティカルサッカーゲーム画面"></canvas>
         <div id="banner" class="banner is-visible" aria-live="polite">
-          <div class="banner-kicker">READY</div>
+          <div class="banner-kicker">NEXT-GEN CORE</div>
           <div id="bannerTitle" class="banner-title">KICK OFF</div>
-          <div id="bannerHint" class="banner-hint">WASD / 矢印キーで移動</div>
+          <div id="bannerHint" class="banner-hint">4+GK vs 4+GK / Qで選手切替</div>
         </div>
       </div>
 
       <div class="hud-row">
         <div class="stamina-block">
-          <div class="hud-label"><span>STAMINA</span><span id="staminaText">100%</span></div>
+          <div class="hud-label"><span>CONTROLLED PLAYER STAMINA</span><span id="staminaText">100%</span></div>
           <div class="meter"><div id="staminaFill" class="meter-fill"></div></div>
         </div>
         <div id="statusText" class="status-pill">KICK OFF</div>
@@ -54,17 +54,22 @@
     <section class="controls" aria-label="操作方法">
       <div class="control"><kbd>WASD</kbd><span>移動</span></div>
       <div class="control"><kbd>SHIFT</kbd><span>ダッシュ</span></div>
-      <div class="control"><kbd>J</kbd><span>パス</span></div>
-      <div class="control"><kbd>K</kbd><span>シュート</span></div>
-      <div class="control"><kbd>SPACE</kbd><span>タックル</span></div>
+      <div class="control"><kbd>C</kbd><span>近接コントロール / シールド</span></div>
+      <div class="control"><kbd>J</kbd><span>ショートパス</span></div>
+      <div class="control"><kbd>U</kbd><span>スルーパス</span></div>
+      <div class="control"><kbd>K HOLD</kbd><span>溜めシュート</span></div>
+      <div class="control"><kbd>L</kbd><span>コントロールシュート</span></div>
+      <div class="control"><kbd>SPACE</kbd><span>手動タックル</span></div>
+      <div class="control"><kbd>Q / TAB</kbd><span>選手切替</span></div>
       <div class="control"><kbd>P / ESC</kbd><span>ポーズ</span></div>
       <div class="control"><kbd>R</kbd><span>リスタート</span></div>
+      <div class="control"><kbd>PAD</kbd><span>Aパス / Yスルー / Bシュート / Xタックル / LB切替</span></div>
     </section>
 
     <footer>
-      <span>90 SEC MATCH</span>
-      <span>PLAYER VS CPU</span>
-      <span>NO EXTERNAL ASSETS</span>
+      <span>120 SEC MATCH</span>
+      <span>5v5 TACTICAL CORE</span>
+      <span>NO RUBBER-BANDING / NO EXTERNAL ASSETS</span>
     </footer>
   </main>
 
