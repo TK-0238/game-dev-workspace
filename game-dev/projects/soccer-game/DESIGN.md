@@ -1,456 +1,611 @@
-# NEON STRIKER — Design Plan
+# NEON STRIKER — Gameplay Design v2
 
-## 1. Product goal
+## 1. North Star
 
-ブラウザを開いてすぐ遊べる、短時間で操作感を理解できる1対1サッカーゲームを作る。初期版は「リアルな11人制シミュレーター」ではなく、ドリブル・シュート・守備の駆け引きが即座に成立するアーケード寄りの体験を優先する。
+NEON STRIKERの目標は、FC / eFootball / 旧Winning Elevenを機能数だけで模倣することではない。
 
-### 成功条件
+**「入力した瞬間に意図が伝わる」「AIに勝たされた・負けさせられた感覚がない」「サッカーの判断がそのまま結果になる」**ゲームを作る。
 
-- 追加インストールなしで起動できる
-- 30秒以内に操作を理解できる
-- 1試合が短く、リトライしやすい
-- CPU戦だけでも攻守の往復が成立する
-- 外部アセットなしでリポジトリ単体で再現できる
-- 将来的にGodotへ移植しやすい責務分離を保つ
+最優先する価値は以下。
 
-## 2. Scope
+1. Responsiveness
+2. Readability
+3. Manual defending
+4. Intelligent off-ball movement
+5. Explainable outcomes
+6. No hidden rubber-banding
+7. Fast iteration
 
-### MVPに含める
+---
 
-- 1人操作 vs CPU
-- 1対1
-- 90秒マッチ
-- 移動
-- ダッシュ
-- スタミナ
-- ドリブル補助
-- パス / 弱キック
+## 2. Competitive benchmark
+
+### FCから学ぶこと
+
+FC 26はCompetitiveとAuthenticを分け、オンラインではレスポンス、オフラインではリアリティを別調整している。
+
+NEON STRIKERではこの二択をできるだけ避ける。
+
+リアリティは入力遅延や長い拘束アニメーションで表現せず、以下で表現する。
+
+- 身体の向き
+- 移動速度
+- ボール速度
+- プレッシャー
+- 選手能力
+- スペース
+- パスコース
+- GK位置
+
+これにより、操作レスポンスを保ったまま結果側でサッカーらしさを出す。
+
+### eFootballから学ぶこと
+
+eFootballの近年の調整では、AI守備の反応速度、パスレーン遮断、マーク追従、味方のパスコース形成が繰り返し調整対象になっている。
+
+NEON STRIKERではAIを以下のように制限する。
+
+- AI全員がボールへ吸い付かない
+- 最寄り1人だけがPRESS
+- 残りはCOVER / SHAPE
+- 自動タックルを主要守備手段にしない
+- 攻撃時はSUPPORTでパスコースを作る
+- STRIKER / WINGERは前進ランを優先
+- ANCHORはリスク管理を優先
+
+---
+
+## 3. Fairness contract
+
+プレイヤーに見えない形で以下を変えない。
+
+- CPU最高速度
+- CPU加速度
+- CPUシュート精度
+- CPUパス精度
+- CPUタックル成功率
+- GK能力
+- ボール摩擦
+
+得点差、連勝、残り時間を理由に秘密裏に補正しない。
+
+難易度を将来追加する場合は、明示された設定として以下のみ変更する。
+
+- AI判断間隔
+- AIリスク選好
+- プレッシャー開始距離
+- シュート選択閾値
+- パス選択閾値
+
+物理ルール自体は原則共通にする。
+
+---
+
+## 4. Current match format
+
+### Team size
+
+```text
+BLUE
+GK + ANCHOR + PLAYMAKER + WINGER + STRIKER
+
+RED
+GK + ANCHOR + PLAYMAKER + WINGER + STRIKER
+```
+
+合計10人。
+
+### Match length
+
+120秒。
+
+短い時間でも、
+
+- ビルドアップ
+- 前進
+- 崩し
 - シュート
-- タックル
-- CPU攻撃
-- CPU守備
-- ゴール
-- 得点
-- キックオフ
-- 試合終了
-- 勝敗
-- ポーズ
-- リスタート
-- 効果音
-- HUD
+- 守備切替
 
-### MVPに含めない
+が複数回発生するテンポを狙う。
 
-- 11人制
-- オフサイド
-- ファウル
-- PK
-- FK / CK / スローイン
-- GK専用AI
-- 選手能力値
-- チーム編成
-- オンライン対戦
-- セーブデータ
-- 課金要素
-- 実在クラブ / 実在選手
+---
 
-## 3. Technology
+## 5. Player archetypes
 
-### Frontend
+### GK
 
-- HTML5
-- CSS3
-- Vanilla JavaScript
-- Canvas 2D
-- Web Audio API
+役割:
 
-### Dependency policy
+- ゴール中央基準の位置取り
+- ボール軌道予測
+- セーブ
+- 回収
+- 配球
 
-- npmなし
-- CDNなし
-- 外部画像なし
-- 外部フォント必須化なし
-- 外部BGMなし
+### ANCHOR
 
-この構成により、`index.html` を起点に最低限の環境で動作できる。
+強み:
 
-## 4. World model
+- defending
+- passing
 
-論理解像度は 1280 x 720 固定。Canvas自体をCSSでレスポンシブ縮小し、ゲームロジックは画面サイズから独立させる。
+行動:
 
-### Pitch
+- 攻撃時は後方サポート
+- 守備時は中央保護
 
-- 左右にゴール
-- 中央線
-- センターサークル
-- ペナルティエリア
-- ゴールエリア
-- ゴールネット
+### PLAYMAKER
 
-選手はピッチ内に拘束し、ボールのみゴール口からゴール内部へ侵入できる。
+強み:
 
-## 5. Player movement
+- control
+- passing
 
-### Input vector
+行動:
 
-WASD / Arrow Keys から2軸入力を取得する。
+- ボール保持者の斜め後方へ顔を出す
+- パスラインを維持する
 
-### Motion model
+### WINGER
 
-即座に速度を切り替えず、加速度で速度を増加させる。
+強み:
 
-- 通常最大速度: 約270 units/s
-- ダッシュ最大速度: 約390 units/s
-- 加速度: 約1750 units/s²
-- 無入力時: 指数減衰で減速
+- pace
+- control
 
-### Facing
+行動:
 
-移動入力方向へ補間し、瞬間的な180度反転を避ける。キック方向にも利用する。
+- 幅を作る
+- 前進ラン
+- スルーパスの受け手
 
-## 6. Stamina
+### STRIKER
 
-ダッシュ中だけ消費する。
+強み:
 
-- 最大: 100
-- 消費: 約31/s
-- 回復: 約22/s
-- 0付近では通常速度へ戻る
+- shooting
+- pace
 
-目的は、常時Shift押しっぱなしを最適解にしないこと。
+行動:
 
-## 7. Ball physics
+- 最終ライン方向へ前進
+- ゴール中央付近へ侵入
 
-ボールは独立した速度ベクトルを持つ。
+---
 
-### Core
+## 6. Input philosophy
 
-- position += velocity * dt
-- friction = exponential decay
-- top / bottom wall bounce
-- goal mouth以外のleft / right wall bounce
-- goal mouthではgoal depthへ侵入可能
+入力は原則として即時受付する。
 
-### Kick
+### Action buffering
 
-キックは方向ベクトルとpowerで瞬間速度を与える。
+ボールに触れる直前の入力を約120ms保持する。
 
-- pass: 約480
-- shot: 約850
-- CPU shot: 約790〜880
+これにより、
 
-## 8. Dribble assist
+- パスボタンを押したのに無視された
+- シュート入力が間に合わなかった
 
-純粋な剛体シミュレーションだけでは1対1の操作が難しくなるため、ボールが選手の近距離かつ低速時には軽い追従力を与える。
+という感覚を減らす。
 
-条件:
+アクションを成立させる条件はボールとの距離側で判断する。
 
-- 選手から約56 units以内
-- ボール速度が一定値以下
-- キック直後ではない
+---
+
+## 7. Passing model
+
+パス先は単純な最寄り選手ではなく、候補ごとにスコアリングする。
+
+評価要素:
+
+- 入力方向との一致
+- 攻撃方向への前進量
+- 受け手までの距離
+- 受け手周辺のスペース
+- 選手ロール
+
+### Short pass
+
+受け手の現在位置 + 短い速度予測。
+
+### Through pass
+
+受け手の速度予測を大きくし、さらに攻撃方向へリードする。
+
+### Accuracy
+
+主に以下で決定。
+
+```text
+passing stat
+× movement penalty
+× pressure penalty
+```
+
+完全ランダムなパスミスを中心にしない。
+
+---
+
+## 8. Shooting model
+
+### Power shot
+
+K / Bを押している時間でチャージ。
+
+低チャージ:
+
+- 弱い
+- 比較的扱いやすい
+
+中チャージ:
+
+- バランスが良い
+
+過剰チャージ:
+
+- 強い
+- 精度低下
+
+### Controlled / finesse shot
+
+通常より低パワー。
+
+- ファーサイド寄りを狙う
+- カーブを与える
+- 角度のある位置から有効
+
+### Shot accuracy
+
+主に以下。
+
+- shooting stat
+- sprinting state
+- defensive pressure
+- charge amount
+- facing
+
+---
+
+## 9. First touch
+
+ボールを常に足へ固定しない。
+
+高速パスを受ける際は、
+
+- control stat
+- 身体の向き
+- 走行速度
+- close control入力
+
+で減速量を変える。
+
+狙い:
+
+- 良い選手は扱いやすい
+- ダッシュ中のトラップは難しい
+- 身体を準備して受ける意味がある
+
+---
+
+## 10. Dribbling
+
+ドリブルはボールをプレイヤー前方へ追従させるが完全固定しない。
+
+速度が高いほどタッチ距離が伸びる。
+
+### Close control
+
+C / LT。
 
 効果:
 
-- facing方向の前方へボールを誘導
-- 選手速度の一部をボールへ加算
+- 最高速度低下
+- タッチ距離短縮
+- トラップ改善
+- シールド効果
 
-ボールを完全固定しないため、タックルや強いキックで保持状態を崩せる。
+トレードオフを明確にする。
 
-## 9. Shooting assistance
+---
 
-プレイヤーが相手ゴール方向を向いているときだけ、シュート方向をゴール方向へ軽く補正する。
+## 11. Manual defending
+
+守備の中心はプレイヤー自身の判断。
+
+### Tackle
+
+成功判定に使うもの:
+
+- ボール距離
+- タックル方向
+- defending stat
+- 相手のシールド方向
+
+### Miss penalty
+
+外した場合は短いrecovery状態へ入る。
 
 目的:
 
-- シュート操作の爽快感を上げる
-- 完全自動照準にはしない
-- 逆方向を向いている場合はプレイヤーの入力を優先
+タックル連打を最適解にしない。
 
-## 10. Tackle
+---
 
-Spaceで短い前方インパルスを付与する。
+## 12. AI defensive model
 
-- cooldown: 約0.85秒
-- ボール近距離時: ボールへ追加インパルス
-- 相手選手近距離時: 相手速度へ小さいノックバック
+### PRESS
 
-連打を防ぎつつ守備の選択肢を作る。
+自チームでボールに最も近いフィールド選手。
 
-## 11. CPU AI
+仕事:
 
-複雑な経路探索ではなく、1対1に必要な状態機械を使用する。
+- ボール保持者へ接近
+- 過剰な超反応はしない
 
-### CHASE_BALL
+### COVER
 
-条件:
+PRESS以外。
 
-- 誰も安定して保持していない
+仕事:
 
-行動:
+- 自分のホームポジションを維持
+- ボール側へ少し絞る
+- ゴールとボールの間を守る
 
-- ボール現在位置ではなく、短時間先の予測位置を追う
-- 遠距離ではダッシュ
+### SHAPE
 
-### DEFEND
+ボールが明確な支配状態でない時。
 
-条件:
+仕事:
 
-- プレイヤーがボール近距離
+- 初期形へ戻る
+- チーム全体を圧縮しすぎない
 
-行動:
+---
 
-- ボールとCPU側ゴールの間へ移動
-- プレイヤーと近距離になったら確率的にタックル
+## 13. AI attacking model
 
-### ATTACK
+### CARRY
 
-条件:
+ボール保持者。
 
-- CPUがボール近距離
+- ゴール方向へ前進
+- 中央へ少し寄せる
 
-行動:
+### SUPPORT
 
-- 左ゴール方向へ運ぶ
-- ゴール距離とY位置条件を満たすとシュート
+非保持者。
 
-### Imperfection
+役割別に位置を決める。
 
-CPUは毎フレーム最適行動を再計算しない。
+STRIKER:
 
-- decision interval: 約0.11〜0.20秒
-- movement speed: player比約95%
-- shooting aimに乱数
+- 前方
 
-これによりCPUの反応を人間的にする。
+WINGER:
 
-## 12. Match state machine
+- 前方かつ外側
+
+PLAYMAKER:
+
+- 斜め後方
+
+ANCHOR:
+
+- 大きく後方
+
+狙いは「全員が同じ場所へ走る」問題を避けること。
+
+---
+
+## 14. Goalkeeper model
+
+GKはゴール中央へ固定しない。
+
+入力:
+
+- ボール位置
+- ボール速度
+- 投射先Y
+- ゴールまでの距離
+
+状態:
 
 ```text
-ready
-  |
-  v
-playing <------> paused
-  |
-  +---- goal ----+
-  |              |
-  |              v
-  +----------- ready
-  |
-  v
-over
+KEEP
+SET
 ```
 
-### ready
+高速シュートが近づくと予測位置へ寄る。
 
-- 選手とボールを初期位置へ配置
-- 短いKICK OFF表示
+低速ボールは回収し、味方へ配球する。
 
-### playing
+---
 
-- タイマー減少
-- 入力
-- AI
-- 物理
-- ゴール判定
+## 15. Match statistics
 
-### goal
+現在計測するもの:
 
-- 得点更新
-- GOAL表示
-- 効果音
-- パーティクル
-- 一定時間後readyへ
+- possession seconds
+- passes attempted
+- passes completed
+- shots
+- tackles won
+- saves
 
-### paused
+目的は将来のAIバランス調整を感覚だけで行わないこと。
 
-- ゲーム物理停止
-- UIのみ表示
+---
 
-### over
+## 16. Rendering feedback
 
-- タイマー0
-- 勝敗表示
-- Rで完全リセット
+プレイヤーがゲーム内部の判断を読み取れるようにする。
 
-## 13. UI / UX
+現在:
 
-### HUD
+- 操作選手マーカー
+- シュートチャージリング
+- パスターゲットガイド
+- サポートラン方向
+- ボールトレイル
+- タックルエフェクト
+- GK識別リング
 
-- Player score
-- CPU score
-- remaining time
-- stamina
-- CPU / match status
+デバッグモード:
 
-### Banner
+` キーでAI state表示。
 
-中央オーバーレイを以下に利用する。
+---
 
-- Kick Off
-- Goal
-- Pause
-- Full Time
-- Victory / Defeat / Draw
+## 17. Gamepad mapping
 
-### Controls guide
+```text
+Left Stick = Move
+RT = Sprint
+LT = Close control
+A = Short pass
+Y = Through pass
+B = Charge shot
+X = Tackle
+LB = Switch player
+Start = Pause
+```
 
-画面下部へ常時表示し、初回説明画面を挟まず即プレイできるようにする。
+---
 
-## 14. Visual direction
+## 18. Quality gates
 
-テーマはモダンなネオン・アーケード。
+### Syntax
 
-- 深いグリーンのピッチ
-- Player: cyan
-- CPU: red
-- UI accent: lime
-- glass panel
-- subtle glow
-- vignette
-- player shadow
-- ball shadow
-- kick particles
+`node --check game.js`
 
-キャラクター画像を使わず、Canvas図形だけで視認性を確保する。
+### Core behavior
 
-## 15. Audio
+- match starts
+- all 10 players spawn
+- controlled player moves
+- player switching works
+- pass selects teammate
+- through pass leads runner
+- shot charge changes power
+- finesse produces curve
+- tackle miss creates recovery
+- GK moves and saves
+- goal increments correct team
+- kickoff resets all positions
+- statistics update once per event
+- pause works
+- restart works
 
-Web Audio APIで合成する。
-
-### Events
-
-- Kick
-- Tackle
-- Goal
-- Full-time whistle
-
-目的:
-
-- ライセンス管理不要
-- 音声ファイル配布不要
-- リポジトリ容量最小化
-
-## 16. Performance
-
-### Main loop
-
-`requestAnimationFrame` を使用。
-
-### Delta time
-
-大きなフレーム停止後に物理が暴走しないよう、dtを最大1/20秒程度へclampする。
-
-### Rendering
-
-- 固定Canvas解像度
-- 2D drawing only
-- small particle pool equivalent via short-lived arrays
-- external texturesなし
-
-## 17. Failure prevention
-
-- window blur時に入力状態をclear
-- pause中は物理更新停止
-- goal state中の二重得点をguard
-- restart時にscore / timer / player / ball / particlesを全初期化
-- finite banner timerとInfinityを分離
-- key default scrollingを抑止
-
-## 18. Test checklist
-
-### Launch
-
-- [ ] index.htmlが開く
-- [ ] Canvasが描画される
-- [ ] Consoleに致命的エラーが出ない
-
-### Input
-
-- [ ] WASDで移動
-- [ ] Arrow keysで移動
-- [ ] Shiftで速度上昇
-- [ ] staminaが減る
-- [ ] Shift解除でstamina回復
-
-### Ball
-
-- [ ] 接触でボールが動く
-- [ ] Jで弱キック
-- [ ] Kで強いシュート
-- [ ] 壁で反射
-- [ ] ゴール口では壁に止められない
-
-### Defense
-
-- [ ] Spaceでタックル
-- [ ] 連打できない
-- [ ] 近距離でボールを弾ける
-
-### CPU
-
-- [ ] loose ballを追う
-- [ ] player保持時に守備位置へ戻る
-- [ ] CPU保持時に攻撃する
-- [ ] CPUがシュートする
-
-### Match
-
-- [ ] player goalでplayer score増加
-- [ ] CPU goalでCPU score増加
-- [ ] goal後kickoffへ戻る
-- [ ] timerが90秒から減る
-- [ ] 0で試合終了
-- [ ] 勝敗表示が正しい
-- [ ] P / ESC pause
-- [ ] R restart
+---
 
 ## 19. Roadmap
 
-### Phase 2
+### Phase A — Core feel
 
-- Gamepad API
-- shoot charge
-- difficulty selector
-- title screen
-- settings
-- mobile controls
+- browser playtest
+- acceleration tuning
+- ball friction tuning
+- first touch tuning
+- goalkeeper tuning
+- AI spacing tuning
 
-### Phase 3
+### Phase B — Football depth
 
-- 2v2 / 3v3
-- teammate AI
-- pass target selection
-- goalkeeper
-- formations
+- jockey / match-up
+- one-two pass
+- manual pass
+- chipped pass
+- cross
+- headers
+- offside
+- foul
+- advantage
+- corner
+- free kick
+- throw-in
 
-### Phase 4
+### Phase C — Tactical depth
 
-- teams / kits
-- player stats
-- tournaments
-- replay
-- local multiplayer
+- formation editor
+- defensive line height
+- width
+- pressing intensity
+- build-up speed
+- player instructions
+- role customization
+- substitutions
 
-### Phase 5
+### Phase D — Analysis
 
-- authoritative multiplayer server
+- xG
+- shot map
+- pass map
+- possession zones
+- player heatmaps
+- replay timeline
+
+### Phase E — Scale
+
+- 7v7
+- 11v11
+- larger pitch
+- camera system
+- richer animation layer
+
+### Phase F — Online
+
+- deterministic simulation audit
+- rollback / prediction research
+- latency instrumentation
+- authoritative server design
 - matchmaking
-- lag compensation
-- deterministic or reconciliation strategy
 
-## 20. Godot migration map
+---
 
-Web版の責務をGodotへ移す場合:
+## 20. What not to build yet
 
-| Web | Godot |
-| --- | --- |
-| Game | Main Match Node |
-| Player | CharacterBody2D |
-| Ball | CharacterBody2D / RigidBody2D |
-| Input | Input Map |
-| CPU state | State nodes / script enum |
-| HUD DOM | Control nodes |
-| Canvas drawing | Node2D / Sprite2D / Line2D |
-| Web Audio | AudioStreamPlayer |
+コア操作が十分に面白いと確認できるまでは、以下を優先しない。
 
-MVPでゲームルールと数値を先に検証し、その後Godotへ置き換えることで、描画やエンジン固有実装に時間を使う前にゲーム性を確定できる。
+- ガチャ
+- カード収集
+- 選手ライセンス
+- 大量のメニュー
+- シーズンパス
+- 課金導線
+- 豪華な3Dモデル
+
+ゲームプレイが先。
+
+---
+
+## 21. Definition of “better”
+
+「FC/eFootballより良い」を、単なる宣伝文句ではなく以下で測る。
+
+### Responsiveness
+
+入力からシミュレーション反映まで不要な待ち時間を作らない。
+
+### Fairness
+
+同じ条件なら同じルールで結果が出る。
+
+### Agency
+
+守備も攻撃もプレイヤーの操作が主要因になる。
+
+### Intelligence
+
+AIは超能力ではなく、位置取りと判断で強くする。
+
+### Transparency
+
+失敗の原因を能力、圧力、姿勢、入力から説明できる。
+
+### Depth
+
+単純な最強行動を繰り返すより、スペース・パス・タイミングを読む方が強い。
+
+この6項目をNEON STRIKERの中核品質指標とする。
